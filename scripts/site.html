@@ -7,7 +7,10 @@
 <meta name="description" content="Private chats, plans and calls in one place. No phone number needed. Free for Android.">
 <meta property="og:title" content="MaxChat for Android">
 <meta property="og:description" content="Private chats, plans and calls in one place. No phone number needed.">
-<meta property="og:image" content="poster.jpg">
+<meta property="og:image" content="https://ghmaxx5.github.io/maxchat/poster.jpg">
+<meta property="og:url" content="https://ghmaxx5.github.io/maxchat/">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#0e0706">
 <link rel="icon" href="icon.png">
 <style>
@@ -29,6 +32,7 @@ p { margin: 0; color: #d9c3b6; text-wrap: pretty; }
 h1 { font-size: clamp(44px, 7.4vw, 82px); font-weight: 800; }
 .hero p.lead { font-size: clamp(18px, 2vw, 21px); margin: 22px 0 32px; max-width: 30em; }
 .get { display: inline-flex; align-items: center; justify-content: center; min-height: 60px; padding: 0 34px; border-radius: 30px; background: linear-gradient(#ee5a22, #c43a0e); color: #fff; font-size: 19px; font-weight: 700; text-decoration: none; box-shadow: 0 16px 40px -10px #ff5a1e88; transition: transform .25s cubic-bezier(.3, 1.6, .5, 1), filter .2s; }
+.inapp { margin-top: 18px; padding: 16px 20px; border-radius: 22px; background: rgba(255, 138, 76, .16); border: 1px solid rgba(255, 138, 76, .4); text-align: left; max-width: 440px; } .inapp[hidden] { display: none; } .inapp b { display: block; } .inapp span { font-size: 15px; opacity: .85; }
 .get:hover { filter: brightness(1.08); transform: translateY(-2px); }
 .get:active { transform: scale(.96); }
 :focus-visible { outline: 3px solid #ffb58a; outline-offset: 4px; }
@@ -79,8 +83,9 @@ footer { padding: 26px 0 40px; text-align: center; color: #b99c8c; font-size: 15
     <div class="brand"><img src="icon.png" alt="" width="44" height="44"><span>MaxChat <small>by MaxTech</small></span></div>
     <h1>Private chats, plans and calls in one place</h1>
     <p class="lead">Sign up with Google or email. No phone number needed.</p>
-    <a class="get" href="MaxChat.apk" download>Download for Android</a>
-    <p class="meta">Free. Version {{VERSION}}, {{SIZE}} MB.</p>
+    <a class="get" href="https://github.com/ghmaxx5/maxchat/releases/latest/download/MaxChat.apk">Download for Android</a>
+    <p class="meta">Free, about {{SIZE}} MB. For Android phones.</p>
+    <div class="inapp" hidden><b id="inapp-t">Open this page in your browser to download</b><span id="inapp-s">This app’s built-in browser often blocks downloads. Tap the ⋮ or ⋯ menu at the top, then “Open in browser”.</span></div>
   </div>
   <div class="phone"><img src="chats.webp" alt="The MaxChat chat list" width="560" height="1212"></div>
 </div></header>
@@ -102,11 +107,18 @@ footer { padding: 26px 0 40px; text-align: center; color: #b99c8c; font-size: 15
     <details><summary>How do I update?</summary><p>Download the new version here and install it over the old one. Your account and chats stay.</p></details>
     <details><summary>Does it work on iPhone?</summary><p>Not yet. MaxChat is only for Android right now.</p></details>
   </section>
-  <section class="end in"><img class="ring" src="ring.webp" alt="" width="260" height="260" loading="lazy"><h2>Bring your people</h2><a class="get" href="MaxChat.apk" download>Download for Android</a><div id="qr"></div><p>Or scan this with your phone</p></section>
+  <section class="end in"><img class="ring" src="ring.webp" alt="" width="260" height="260" loading="lazy"><h2>Bring your people</h2><a class="get" href="https://github.com/ghmaxx5/maxchat/releases/latest/download/MaxChat.apk">Download for Android</a><div id="qr"></div><p>Or scan this with your phone</p></section>
 </main>
 <footer class="in">MaxChat by MaxTech</footer>
 <script src="qr.js"></script>
 <script>
+// Instagram, Facebook and similar apps open links in a small browser of their own that often can't download an app.
+const ua = navigator.userAgent, android = /Android/i.test(ua), small = /Instagram|FBAN|FBAV|FB_IAB|Snapchat|Line\/|MicroMessenger/i.test(ua), note = document.querySelector('.inapp');
+if (small && android) {
+  note.hidden = false;
+  // Android can hand this page to Chrome, where the download works.
+  document.querySelectorAll('.get').forEach((a) => { a.textContent = 'Open in Chrome to download'; a.href = `intent://${location.host}${location.pathname}#Intent;scheme=https;package=com.android.chrome;end`; });
+} else if (/iPhone|iPad/i.test(ua)) { note.hidden = false; document.getElementById('inapp-t').textContent = 'MaxChat is only on Android for now'; document.getElementById('inapp-s').textContent = 'Share this page with a friend who has an Android phone.'; }
 // The code always points at wherever this page is published.
 if (location.protocol.startsWith('http')) QR.toString(location.origin + location.pathname, { type: 'svg', margin: 0, color: { dark: '#1d0d08' } }).then((s) => { const b = document.getElementById('qr'); b.innerHTML = s; b.classList.add('on'); });
 </script>
