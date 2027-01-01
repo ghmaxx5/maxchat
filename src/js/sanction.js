@@ -11,6 +11,8 @@ export const LIMITS = { msg: ['Messages', 'Can’t send messages, photos or file
 const ms = (t) => t?.toMillis?.() ?? 0;
 export const active = (b) => !!b && b.level !== 'warn' && (!b.until || ms(b.until) > Date.now());
 export const untilText = (b) => (b.until ? `Until ${when(ms(b.until)).replace('Today, ', 'today at ').replace('Tomorrow, ', 'tomorrow at ')}` : 'Permanently');
+// How long a warning counts against an account.
+export const FRESH = 90 * 864e5;
 let wall = null, timer = 0;
 export const banned = () => active(S.ban) && S.ban.level === 'ban';
 // Throws with a clear reason before the server would refuse.

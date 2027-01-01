@@ -191,5 +191,11 @@ await no('ordinary confirmed user bans', () => setDoc(plain.d('bans', E.uid), ho
 await no('admin reads a private chat', () => getDoc(M.d('chats', pair)));
 await no('see reports about me', () => getDocs(query(collection(E.db, 'reports'), where('about', '==', E.uid))));
 
+// Taking a warning back.
+await yes('admin writes a warning in the history', () => setDoc(M.d('bans', B.uid, 'log', 'w1'), { level: 'warn', limits: [], until: null, msg: 'Careful.', at: serverTimestamp() }));
+await no('warned: remove my own warning', () => deleteDoc(B.d('bans', B.uid, 'log', 'w1'))); await no('someone else removes it', () => deleteDoc(C.d('bans', B.uid, 'log', 'w1')));
+await yes('admin removes the warning', () => { const w = writeBatch(M.db); w.delete(M.d('bans', B.uid, 'log', 'w1')); w.delete(M.d('bans', B.uid)); return w.commit(); });
+await yes('warning gone: send', say('b9'));
+
 console.log(bad ? `\n${bad} of ${n} failed` : `\nAll ${n} passed`);
 process.exit(bad ? 1 : 0);

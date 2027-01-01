@@ -3,10 +3,10 @@ import * as X from './data.js';
 import { S } from './data.js';
 import { avatar, copyText, fill, h, icon, when } from './util.js';
 import { sheet } from './nav.js';
-import { LIMITS, active, appealBox, untilText, words } from './sanction.js';
+import { FRESH, LIMITS, active, appealBox, untilText, words } from './sanction.js';
 import { legal } from './welcome.js';
 
-const ms = (t) => t?.toMillis?.() ?? 0, FRESH = 90 * 864e5;
+const ms = (t) => t?.toMillis?.() ?? 0;
 const STEPS = [['All good', '#2f9e5b', 'check'], ['Warned', '#c48a0c', 'shield-alert'], ['Limited', '#dd7415', 'shield-alert'], ['Very limited', '#d64a26', 'shield-alert'], ['Banned', '#bb2020', 'ban']];
 const DID = { warn: ['Warning', 'shield-alert', 1], limit: ['Features turned off', 'hand', 2], ban: ['Account banned', 'ban', 4], lift: ['Account active again', 'circle-check', 0], kept: ['Appeal turned down', 'gavel', 3] };
 

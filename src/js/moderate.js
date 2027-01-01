@@ -6,7 +6,7 @@ import * as X from './data.js';
 import { S } from './data.js';
 import { avatar, fill, h, icon, localInput, toast, when } from './util.js';
 import { back, confirmBox, sheet } from './nav.js';
-import { LIMITS, active, untilText } from './sanction.js';
+import { FRESH, LIMITS, active, untilText } from './sanction.js';
 
 const WHY = { spam: 'Spam', abuse: 'Bullying or threats', scam: 'Scam', fake: 'Fake account', harm: 'Harmful or illegal', other: 'Something else' };
 const KIND = { account: 'Account', group: 'Group', message: 'Message', status: 'Status' };
@@ -32,10 +32,28 @@ export function watchReports() {
 // Saves a decision together with a line in that person's history, which they see under Account status.
 const record = (uid, ban, entry) => { const w = writeBatch(db), d = doc(db, 'bans', uid); if (!ban) w.delete(d); else if (ban.level) w.set(d, ban); else w.update(d, ban); w.set(doc(collection(d, 'log')), { limits: [], until: null, msg: '', ...entry, at: serverTimestamp() }); return w.commit(); };
 const DONE = { warn: 'Warned', limit: 'Restricted', ban: 'Banned', lift: 'Made active again', kept: 'Appeal turned down' };
-function earlier(uid) {
-  const el = h('div'); getDocs(query(collection(db, 'bans', uid, 'log'), orderBy('at', 'desc'), limit(10))).then((s) => { if (s.size) fill(el, h('div.sec', 'Earlier decisions'), h('div.mtexts', s.docs.map((d) => d.data()).map((x) => h('p', h('small', `${DONE[x.level] || ''}, ${when(ms(x.at))}`), x.msg || 'No message')))); }).catch(() => {}); return el;
+const isWarn = (b) => b?.level === 'warn' && !b.lift, fresh = (x) => Date.now() - ms(x.at) < FRESH, warned = (b) => isWarn(b) && fresh(b);
+// Takes warnings back. They leave the person's history, so their Account status is as if they never had them.
+async function pardon(uid, list, all) {
+  const n = list.length, many = all && n > 1;
+  if (!await confirmBox(many ? `Remove ${n} warnings?` : 'Remove this warning?', `${people[uid]?.name || 'This person'} won’t see ${many ? 'them' : 'it'} in Account status anymore, and ${many ? 'they stop' : 'it stops'} counting against the account.`, 'Remove')) return false;
+  const w = writeBatch(db), d = doc(db, 'bans', uid), b = mod.bans[uid]; for (const x of list) if (x.id) w.delete(doc(d, 'log', x.id));
+  if (isWarn(b) && (all || list.some((x) => ms(x.at) === ms(b.at)))) w.delete(d);
+  try { await w.commit(); toast(many ? 'Warnings removed.' : 'Warning removed.'); return true; } catch { toast('Couldn’t remove that. Check your connection and try again.'); return false; }
 }
-const state = (b) => (active(b) ? h('span.mstate', { class: b.level }, b.level === 'ban' ? (b.until ? 'Banned for now' : 'Banned') : 'Restricted') : b?.level === 'warn' && !b.lift ? h('span.mstate.warn', 'Warned') : null);
+const readLog = async (uid) => (await getDocs(query(collection(db, 'bans', uid, 'log'), orderBy('at', 'desc'), limit(30)))).docs.map((x) => ({ id: x.id, ...x.data() }));
+const pardonAll = async (uid) => { let log; try { log = await readLog(uid); } catch { toast('Couldn’t load the warnings. Check your connection.'); return; } await pardon(uid, log.filter((x) => x.level === 'warn'), true); };
+// What happened before, for the page where MaxTech decides: a way to clear the warnings on top, and the list below.
+function past(uid) {
+  const who = h('div', head(uid)), top = h('div'), list = h('div');
+  const load = () => readLog(uid).then((log) => {
+    const b = mod.bans[uid], count = log.filter((x) => x.level === 'warn' && fresh(x)).length || (warned(b) ? 1 : 0), again = (ok) => { if (ok) { fill(who, head(uid)); load(); } };
+    fill(top, count > 0 && h('div.mnow.soft', h('p', `${count} ${count === 1 ? 'warning' : 'warnings'}`), h('button.btn.sm', { onclick: async () => again(await pardon(uid, log.filter((x) => x.level === 'warn'), true)) }, count === 1 ? 'Remove warning' : 'Remove all')));
+    fill(list, log.length > 0 && [h('div.sec', 'Earlier decisions'), h('div.mtexts', log.map((x) => h('p', h('small', `${DONE[x.level] || ''}, ${when(ms(x.at))}`), x.msg || 'No message', x.level === 'warn' && h('button.linkb.mundo', { onclick: async () => again(await pardon(uid, [x])) }, 'Remove'))))]);
+  }).catch(() => {});
+  load(); return { who, top, list };
+}
+const state = (b) => (active(b) ? h('span.mstate', { class: b.level }, b.level === 'ban' ? (b.until ? 'Banned for now' : 'Banned') : 'Restricted') : warned(b) ? h('span.mstate.warn', 'Warned') : null);
 function head(uid, extra) {
   const el = h('div.mhead'); const paint = (u) => fill(el, avatar(u.name, u.avatar, 46, uid), h('span.grow', h('b.ellip', u.name), h('small', u.gone ? 'No longer on MaxChat' : `MID ${u.autoUserId || '–'}`, extra ? ` · ${extra}` : '')), state(mod.bans[uid]));
   paint(people[uid] || { name: '…' }); if (!people[uid]) person(uid).then(paint); return el;
@@ -89,8 +107,8 @@ function decide(uid, r) {
     if (r) for (const x of mod.reports.filter((x) => x.status === 'new' && (x.about === uid || x.id === r.id))) done(x, text);
     await back(); toast(`${people[uid]?.name || 'Account'}: ${text[0].toLowerCase()}${text.slice(1)}`);
   }
-  paint();
-  sheet('Take action', [head(uid), on && h('div.mnow', h('p', `${was.level === 'ban' ? 'Banned' : 'Restricted'}. ${untilText(was)}.`), h('button.btn.sm', { onclick: async () => { await back(); lift(uid); } }, was.level === 'ban' ? 'Unban' : 'Remove limits')), levels, what, long, h('div.sec', 'Message they’ll see'), msg, err, btn, earlier(uid)], { cls: 'page moder' });
+  paint(); const before = past(uid);
+  sheet('Take action', [before.who, before.top, on && h('div.mnow', h('p', `${was.level === 'ban' ? 'Banned' : 'Restricted'}. ${untilText(was)}.`), h('button.btn.sm', { onclick: async () => { await back(); lift(uid); } }, was.level === 'ban' ? 'Unban' : 'Remove limits')), levels, what, long, h('div.sec', 'Message they’ll see'), msg, err, btn, before.list], { cls: 'page moder' });
 }
 function lift(uid) {
   const msg = h('textarea.field', { rows: 3, maxLength: 500, 'aria-label': 'Message to this person', placeholder: 'Message they’ll see (optional)' });
@@ -104,7 +122,9 @@ function refuse(uid) {
   const btn = h('button.btn.danger.full', { style: 'margin-top:14px', onclick: async () => { btn.disabled = true; try { const t = msg.value.trim(); await record(uid, { answer: t, answeredAt: serverTimestamp() }, { level: 'kept', msg: t }); await back(); toast('Appeal turned down.'); } catch { btn.disabled = false; toast('Couldn’t save that. Try again.'); } } }, 'Turn down appeal');
   sheet(b.level === 'ban' ? 'Keep the ban' : 'Keep the limits', [head(uid), h('div.sec', 'Answer they’ll see'), msg, h('p.muted.small', { style: 'margin:12px 4px 0' }, 'They can’t appeal this decision again.'), btn], { cls: 'moder' });
 }
-const heldCard = ([u, b]) => { const w = waiting(b), ban = b.level === 'ban'; return h('article.mcard', head(u), h('div.mtags', b.reason && h('span.mwhy', WHY[b.reason] || b.reason), h('span', untilText(b)), !ban && h('span', b.limits.map((k) => LIMITS[k]?.[0]).join(', '))),
+const warnCard = ([u, b]) => h('article.mcard', head(u), h('div.mtags', b.reason && h('span.mwhy', WHY[b.reason] || b.reason), h('span', `Counts until ${new Date(ms(b.at) + FRESH).toLocaleDateString([], { day: 'numeric', month: 'short' })}`)), b.msg && h('p.mnote', h('small', 'Your message'), b.msg),
+  h('div.mbtns', h('button.btn.sm', { onclick: () => pardonAll(u) }, 'Remove warning'), h('button.btn.ghost.sm', { onclick: () => decide(u) }, 'Change')));
+const heldCard = ([u, b]) => { if (!active(b)) return warnCard([u, b]); const w = waiting(b), ban = b.level === 'ban'; return h('article.mcard', head(u), h('div.mtags', b.reason && h('span.mwhy', WHY[b.reason] || b.reason), h('span', untilText(b)), !ban && h('span', b.limits.map((k) => LIMITS[k]?.[0]).join(', '))),
   b.msg && h('p.mnote', h('small', 'Your message'), b.msg), b.appeal && h('p.mnote.mapp', h('small', `Their appeal, ${when(ms(b.appealAt))}`), b.appeal), b.appeal && !w && h('p.mnote', h('small', 'Your answer'), b.answer || 'The decision stays.'),
   h('div.mbtns', h('button.btn.sm', { onclick: () => lift(u) }, w ? 'Accept' : ban ? 'Unban' : 'Remove limits'), w && h('button.btn.ghost.sm', { onclick: () => refuse(u) }, 'Turn down'), h('button.btn.ghost.sm', { onclick: () => decide(u) }, 'Change'))); };
 
@@ -113,11 +133,11 @@ export function openModeration() {
   const look = async () => { const c = find.value.trim().toUpperCase(); if (!c) return; try { const u = await X.findByCode(c); if (!u) { toast('No account has that MID.'); return; } people[u.uid] = u; decide(u.uid); } catch { toast('Couldn’t search. Check your connection.'); } };
   find.onkeydown = (e) => { if (e.key === 'Enter') look(); };
   draw = () => {
-    const list = mod.reports.filter((r) => (r.status === 'new') === (tab === 'new')), held = Object.entries(mod.bans).filter(([, b]) => active(b));
+    const list = mod.reports.filter((r) => (r.status === 'new') === (tab === 'new')), held = Object.entries(mod.bans).filter(([, b]) => active(b) || warned(b));
     const asks = held.filter(([, b]) => waiting(b)).sort((a, b) => ms(a[1].appealAt) - ms(b[1].appealAt));
-    fill(tabs, [['new', `New ${newReports() || ''}`], ['ask', `Appeals ${asks.length || ''}`], ['held', `Banned ${held.length || ''}`], ['done', 'Handled']].map(([k, t]) => h('button', { role: 'tab', 'aria-selected': String(tab === k), onclick: () => { tab = k; draw(); } }, t.trim())));
+    fill(tabs, [['new', `New ${newReports() || ''}`], ['ask', `Appeals ${asks.length || ''}`], ['held', `Actions ${held.length || ''}`], ['done', 'Handled']].map(([k, t]) => h('button', { role: 'tab', 'aria-selected': String(tab === k), onclick: () => { tab = k; draw(); } }, t.trim())));
     fill(body, tab === 'ask' ? (asks.length ? asks.map(heldCard) : h('p.muted.center.mnone', 'No appeals waiting.'))
-      : tab === 'held' ? (held.length ? held.map(heldCard) : h('p.muted.center.mnone', 'Nobody is banned or restricted.'))
+      : tab === 'held' ? (held.length ? held.map(heldCard) : h('p.muted.center.mnone', 'Nobody is warned, restricted or banned.'))
       : list.length ? list.map(card) : h('p.muted.center.mnone', tab === 'new' ? 'No new reports.' : 'Nothing handled yet.'));
   };
   draw();
