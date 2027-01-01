@@ -1,0 +1,18 @@
+node_modules/
+www/
+MaxChat.html
+site/
+# Built files
+*.apk
+*.aab
+build/
+.gradle/
+.idea/
+local.properties
+android/app/src/*/assets/public/
+android/capacitor-cordova-android-plugins/
+# Never share these
+*.jks
+*.keystore
+keystore.properties
+.env*

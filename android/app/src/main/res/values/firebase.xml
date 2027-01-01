@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Which Firebase project the phone talks to for push. These names are public, not secrets. -->
+<resources>
+    <string name="google_app_id" translatable="false">YOUR_APP_ID</string>
+    <string name="gcm_defaultSenderId" translatable="false">YOUR_SENDER_ID</string>
+    <string name="project_id" translatable="false">your-project-id</string>
+    <string name="google_api_key" translatable="false">YOUR_API_KEY</string>
+</resources>

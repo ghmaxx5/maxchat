@@ -1,0 +1,8 @@
+{
+  "appId": "com.maxchat.app",
+  "appName": "MaxChat",
+  "webDir": "www",
+  "server": { "androidScheme": "https" },
+  "android": { "allowMixedContent": false, "backgroundColor": "#0a0607" },
+  "plugins": { "LocalNotifications": { "smallIcon": "ic_stat_max", "iconColor": "#CF450E" } }
+}

@@ -1,0 +1,254 @@
+rules_version = '2';
+
+// MaxChat v2 security rules.
+// Message text and media are encrypted on the device; these rules decide who may
+// fetch or change the encrypted records, and enforce time capsules on the server.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function me() { return request.auth.uid; }
+    function changed() {
+      return request.resource.data.diff(resource.data).affectedKeys();
+    }
+    // Version 1 left some of these fields blank or in another shape. Those count as empty.
+    function mapIn(d, f) { return d.get(f, {}) is map ? d.get(f, {}) : {}; }
+    function setIn(d, f) { return d.get(f, []) is list ? d.get(f, []).toSet() : [].toSet(); }
+    // In map field `f`, only my own entry may change.
+    function onlyMine(f) {
+      return mapIn(request.resource.data, f).diff(mapIn(resource.data, f))
+        .affectedKeys().hasOnly([me()]);
+    }
+    // In list field `f`, the only entry that may be added or removed is me.
+    function onlyMeInList(f) {
+      return setIn(request.resource.data, f).difference(setIn(resource.data, f)).hasOnly([me()])
+        && setIn(resource.data, f).difference(setIn(request.resource.data, f)).hasOnly([me()]);
+    }
+
+    // ---- Moderation --------------------------------------------------------
+    // MaxTech's own accounts, recognised by an email address that has been confirmed.
+    function admin() {
+      return signedIn() && request.auth.token.get('email_verified', false) == true
+        && request.auth.token.get('email', '') in ['admin@example.com'];
+    }
+    function held() { return /databases/$(database)/documents/bans/$(request.auth.uid); }
+    // False while this account is banned, or has `what` (msg, new, call, status) turned off.
+    function can(what) {
+      return !exists(held()) || get(held()).data.level == 'warn'
+        || (get(held()).data.until is timestamp && get(held()).data.until < request.time)
+        || (get(held()).data.level == 'limit' && !(what in get(held()).data.limits));
+    }
+    match /bans/{uid} {
+      allow get: if signedIn() && (me() == uid || admin());
+      allow list: if admin();
+      allow create, update: if admin() && uid != me() && request.resource.data.level in ['warn', 'limit', 'ban']
+        && request.resource.data.limits is list && (request.resource.data.until == null || request.resource.data.until is timestamp);
+      allow delete: if admin();
+      // The person themselves can add one appeal to a ban or limit, and change nothing else.
+      allow update: if signedIn() && me() == uid && resource.data.level in ['ban', 'limit'] && !('appeal' in resource.data)
+        && changed().hasOnly(['appeal', 'appealAt']) && request.resource.data.appeal is string
+        && request.resource.data.appeal.size() >= 1 && request.resource.data.appeal.size() <= 1000 && request.resource.data.appealAt == request.time;
+      // Every decision so far, for the person's own Account status page. Nobody can rewrite it.
+      match /log/{entry} {
+        allow read: if signedIn() && (me() == uid || admin());
+        allow create: if admin() && uid != me() && request.resource.data.level in ['warn', 'limit', 'ban', 'lift', 'kept'] && request.resource.data.at == request.time;
+        allow delete: if admin();
+      }
+    }
+
+    // ---- New versions ------------------------------------------------------
+    // The version on offer. Everyone signed in can look; only MaxTech can announce one.
+    match /app/{which} {
+      allow get: if signedIn();
+      allow create, update: if admin() && which == 'android' && request.resource.data.keys().hasOnly(['code', 'name', 'url', 'notes', 'at'])
+        && request.resource.data.code is int && request.resource.data.name is string && request.resource.data.name.size() <= 20
+        && request.resource.data.url is string && request.resource.data.url.matches('https://.+') && request.resource.data.url.size() <= 500
+        && request.resource.data.notes is string && request.resource.data.notes.size() <= 600 && request.resource.data.at == request.time;
+      allow delete: if admin();
+    }
+
+    // ---- Profiles ----------------------------------------------------------
+    match /users/{uid} {
+      allow get: if signedIn();
+      // Finding someone by their ID returns one profile; nobody can list everyone.
+      allow list: if signedIn() && request.query.limit <= 1;
+      allow create, update: if signedIn() && me() == uid
+        && request.resource.data.uid == uid
+        && request.resource.data.name is string
+        && request.resource.data.name.size() <= 60;
+      allow delete: if signedIn() && me() == uid;
+
+      match /private/{d}   { allow read, write: if signedIn() && me() == uid; }
+      match /callLogs/{d}  { allow read, write: if signedIn() && me() == uid; }
+      match /starred/{d}   { allow read, write: if signedIn() && me() == uid; }
+      match /notifications/{d} { allow read, delete: if signedIn() && me() == uid; }
+    }
+
+    // ---- Chats -------------------------------------------------------------
+    match /chats/{cid} {
+      function chat() { return get(/databases/$(database)/documents/chats/$(cid)).data; }
+      // One-to-one chat ids are "<uid>_<uid>"; group ids start with "g_".
+      function isDm() { return !cid.matches('g_.*'); }
+      function inDm() { return isDm() && me() in cid.split('_'); }
+      function member() {
+        return signedIn() && (inDm() || (!isDm() && me() in chat().members));
+      }
+      function dmMembersValid() {
+        return request.resource.data.members.toSet() == cid.split('_').toSet();
+      }
+      function memberFields() {
+        return ['last', 'unread', 'typing', 'readAt', 'deliveredAt', 'updatedAt',
+                'pins', 'ttl', 'accepted', 'blockedBy', 'currency', 'live'];
+      }
+
+      allow get: if signedIn()
+        && (inDm() || (!isDm() && resource != null && me() in resource.data.members));
+      allow list: if signedIn() && me() in resource.data.members;
+
+      allow create: if signedIn() && can('new') && me() in request.resource.data.members && (
+        (isDm() && inDm() && dmMembersValid()
+          && setIn(request.resource.data, 'accepted').hasOnly([me()])
+          && setIn(request.resource.data, 'blockedBy').size() == 0)
+        || (!isDm() && request.resource.data.type == 'group'
+          && me() in request.resource.data.admins
+          && request.resource.data.members.size() <= 100));
+
+      allow update: if signedIn() && (
+        // Everyday activity by any member.
+        (((isDm() && inDm()) || (!isDm() && me() in resource.data.members))
+          && changed().hasOnly(memberFields())
+          && onlyMine('typing') && onlyMine('readAt') && onlyMine('deliveredAt')
+          && onlyMine('live')
+          && onlyMeInList('accepted') && onlyMeInList('blockedBy'))
+        // Upgrading a version 1 chat, which had no member list.
+        || (isDm() && inDm() && !(resource.data.get('members', null) is list) && dmMembersValid()
+          && setIn(request.resource.data, 'blockedBy').size() == 0)
+        // Group admins manage people and details.
+        || (!isDm() && me() in resource.data.admins && me() in resource.data.members
+          && request.resource.data.type == 'group'
+          && request.resource.data.members.size() <= 100)
+        // Anyone may leave a group, taking only themselves out.
+        || (!isDm() && me() in resource.data.members
+          && changed().hasOnly(['members', 'admins', 'updatedAt'])
+          && onlyMeInList('members') && onlyMeInList('admins')
+          && !(me() in request.resource.data.members)));
+
+      match /messages/{mid} {
+        allow read: if member();
+        allow create: if member() && can('msg')
+          && request.resource.data.sender == me()
+          && request.resource.data.timestamp == request.time
+          && setIn(chat(), 'blockedBy').size() == 0;
+        allow update: if member() && (
+          (resource.data.sender == me()
+            // Words can be changed for 15 minutes; deleting for everyone is always allowed.
+            && (!changed().hasAny(['enc', 'text']) || request.resource.data.get('isDeleted', false) == true
+              || request.time < resource.data.timestamp + duration.value(15, 'm'))
+            && changed().hasOnly(['enc', 'text', 'type', 'mediaUrl', 'isEdited', 'isDeleted',
+                                  'media', 'reactions', 'votes', 'opened', 'read', 'isPinned', 'closed']))
+          || (changed().hasOnly(['reactions', 'votes', 'opened', 'read', 'isPinned'])
+            && onlyMine('reactions') && onlyMine('votes') && onlyMine('opened')));
+        allow delete: if member() && (resource.data.sender == me()
+          || ('expiresAt' in resource.data && resource.data.expiresAt < request.time));
+      }
+
+      // Encrypted files, split into pieces that fit in a record.
+      match /media/{mediaId} {
+        allow get: if member();
+        allow create: if member() && can('msg') && request.resource.data.by == me()
+          && setIn(chat(), 'blockedBy').size() == 0;
+        allow delete: if member() && (resource.data.by == me()
+          || resource.data.get('once', false) == true
+          || ('expiresAt' in resource.data && resource.data.expiresAt < request.time));
+      }
+
+      // Time capsules: the server refuses to hand over the contents early.
+      match /capsules/{mid} {
+        allow get: if member() && resource != null
+          && request.time >= resource.data.unlockAt;
+        allow create: if member() && can('msg') && request.resource.data.sender == me()
+          && request.resource.data.unlockAt is timestamp
+          && request.resource.data.unlockAt > request.time
+          && setIn(chat(), 'blockedBy').size() == 0;
+        allow delete: if member() && resource.data.sender == me();
+      }
+
+      // Setting up group calls. Each note is encrypted and only its addressee can read it.
+      match /signals/{s} {
+        allow read: if member() && resource.data.to == me();
+        allow create: if member() && can('call') && !isDm()
+          && request.resource.data.from == me()
+          && request.resource.data.to in chat().members;
+        allow delete: if signedIn() && me() in [resource.data.to, resource.data.from];
+      }
+
+      // Shared tasks and expenses.
+      match /together/{id} {
+        allow read: if member();
+        allow create: if member() && can('msg') && request.resource.data.by == me();
+        allow update: if member() && request.resource.data.by == resource.data.by
+          && request.resource.data.kind == resource.data.kind
+          && (resource.data.by == me() || changed().hasOnly(['done', 'doneBy', 'doneAt']));
+        allow delete: if member() && resource.data.by == me();
+      }
+    }
+
+    // ---- Reports -----------------------------------------------------------
+    // Anyone can send one, once per thing. Only MaxTech can read them, on the Moderation page.
+    match /reports/{id} {
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['by', 'about', 'kind', 'name', 'reason', 'note', 'texts', 'chat', 'ref', 'status', 'at'])
+        && request.resource.data.by == me() && request.resource.data.at == request.time && request.resource.data.status == 'new'
+        && request.resource.data.about is string && request.resource.data.about != me() && request.resource.data.about.size() <= 150
+        && request.resource.data.ref is string && request.resource.data.ref.size() <= 150
+        && id == me() + '_' + request.resource.data.about + '_' + (request.resource.data.ref == '' ? request.resource.data.kind : request.resource.data.ref)
+        && request.resource.data.kind in ['account', 'group', 'message', 'status']
+        && request.resource.data.reason in ['spam', 'abuse', 'scam', 'fake', 'harm', 'other']
+        && request.resource.data.name is string && request.resource.data.name.size() <= 60
+        && request.resource.data.note is string && request.resource.data.note.size() <= 500
+        && request.resource.data.chat is string && request.resource.data.chat.size() <= 150
+        && request.resource.data.texts is list && request.resource.data.texts.size() <= 5;
+      allow read: if admin();
+      allow update: if admin() && changed().hasOnly(['status', 'action', 'handledAt']);
+      allow delete: if admin();
+    }
+
+    // ---- 24-hour status ----------------------------------------------------
+    match /statuses/{id} {
+      allow read: if signedIn() && me() in resource.data.audience;
+      allow create: if signedIn() && can('status') && request.resource.data.uid == me()
+        && me() in request.resource.data.audience;
+      allow delete: if signedIn() && resource.data.uid == me();
+
+      match /views/{uid} {
+        function status() { return get(/databases/$(database)/documents/statuses/$(id)).data; }
+        allow read: if signedIn() && (me() == uid || status().uid == me());
+        allow create, update: if signedIn() && me() == uid && me() in status().audience;
+        allow delete: if signedIn() && status().uid == me();
+      }
+    }
+
+    // ---- Call set-up -------------------------------------------------------
+    match /calls/{id} {
+      function party(d) { return me() == d.caller || me() == d.callee; }
+      function callChat() {
+        return get(/databases/$(database)/documents/chats/$(request.resource.data.cid)).data;
+      }
+      allow read: if signedIn() && party(resource.data);
+      allow create: if signedIn() && can('call') && request.resource.data.caller == me()
+        && request.resource.data.callee in callChat().members
+        && me() in callChat().members
+        && setIn(callChat(), 'blockedBy').size() == 0;
+      allow update: if signedIn() && party(resource.data)
+        && request.resource.data.caller == resource.data.caller
+        && request.resource.data.callee == resource.data.callee;
+      allow delete: if signedIn() && party(resource.data);
+
+      match /{side}/{c} {
+        function call() { return get(/databases/$(database)/documents/calls/$(id)).data; }
+        allow read, create, delete: if signedIn()
+          && side in ['offerCandidates', 'answerCandidates'] && party(call());
+      }
+    }
+  }
+}
