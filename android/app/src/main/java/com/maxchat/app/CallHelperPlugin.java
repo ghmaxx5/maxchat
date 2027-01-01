@@ -326,8 +326,35 @@ public class CallHelperPlugin extends Plugin {
     /** Which MaxChat is installed here. */
     @PluginMethod
     public void about(PluginCall call) {
-        try { PackageInfo i = getContext().getPackageManager().getPackageInfo(getContext().getPackageName(), 0); call.resolve(new JSObject().put("name", i.versionName).put("code", PackageInfoCompat.getLongVersionCode(i))); }
+        try { PackageInfo i = getContext().getPackageManager().getPackageInfo(getContext().getPackageName(), 0); call.resolve(new JSObject().put("name", i.versionName).put("code", PackageInfoCompat.getLongVersionCode(i)).put("trusted", Updater.allowed(getContext())).put("updated", i.lastUpdateTime - i.firstInstallTime > 2000)); }
         catch (Exception e) { call.reject("unknown"); }
+    }
+
+    // ---- updating from inside MaxChat
+    private boolean fetching = false;
+
+    /** Downloads the new version and makes sure it really is MaxChat. Says how far it got on the way. */
+    @PluginMethod
+    public void fetchUpdate(PluginCall call) {
+        String url = call.getString("url", ""); long code = call.getLong("code", 0L) == null ? 0 : call.getLong("code", 0L); if (fetching) { call.reject("busy", "busy"); return; } fetching = true;
+        new Thread(() -> {
+            try { PackageInfo i = Updater.fetch(getContext().getApplicationContext(), url, code, (got, total) -> notifyListeners("update", new JSObject().put("got", got).put("total", total))); fetching = false; call.resolve(new JSObject().put("name", i.versionName)); }
+            catch (Updater.Bad e) { fetching = false; call.reject(e.getMessage(), e.getMessage()); }
+            catch (Exception e) { fetching = false; call.reject("offline", "offline"); }
+        }, "update").start();
+    }
+
+    /** Hands it to Android, which asks the person. The first time, Android also wants a switch turned on for MaxChat. */
+    @PluginMethod
+    public void installUpdate(PluginCall call) {
+        if (Updater.allowed(getContext())) { putIn(call); return; }
+        try { startActivityForResult(call, new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + getContext().getPackageName())), "installAsked"); } catch (Exception e) { call.reject("blocked", "blocked"); }
+    }
+    @ActivityCallback
+    private void installAsked(PluginCall call, ActivityResult result) { if (call == null) return; if (Updater.allowed(getContext())) putIn(call); else call.resolve(new JSObject().put("allowed", false)); }
+    private void putIn(PluginCall call) {
+        Updater.told = stopped -> notifyListeners("update", new JSObject().put("failed", true).put("stopped", stopped));
+        new Thread(() -> { try { Updater.install(getActivity()); call.resolve(new JSObject().put("allowed", true)); } catch (Exception e) { call.reject("file", "file"); } }, "install").start();
     }
 
     // ---- where a call is heard, and its tones

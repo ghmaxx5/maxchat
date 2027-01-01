@@ -92,6 +92,6 @@ public class CatchUp extends JobService {
 
     /** After a restart or an update of MaxChat. */
     public static class Boot extends BroadcastReceiver {
-        @Override public void onReceive(Context x, Intent i) { String a = i.getAction(); if (Intent.ACTION_BOOT_COMPLETED.equals(a) || Intent.ACTION_MY_PACKAGE_REPLACED.equals(a)) { if (on(x)) set(x, true); now(x); } }
+        @Override public void onReceive(Context x, Intent i) { String a = i.getAction(); if (Intent.ACTION_BOOT_COMPLETED.equals(a) || Intent.ACTION_MY_PACKAGE_REPLACED.equals(a)) { if (on(x)) set(x, true); now(x); if (Intent.ACTION_MY_PACKAGE_REPLACED.equals(a)) Updater.done(x); } }
     }
 }
