@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MaxChat for Android</title>
+<meta name="description" content="Private chats, plans and calls in one place. No phone number needed. Free for Android.">
+<meta property="og:title" content="MaxChat for Android">
+<meta property="og:description" content="Private chats, plans and calls in one place. No phone number needed.">
+<meta property="og:image" content="https://ghmaxx5.github.io/maxchat/poster.jpg">
+<meta property="og:url" content="https://ghmaxx5.github.io/maxchat/">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#0e0706">
+<link rel="icon" href="icon.png">
+<style>
+@font-face { font-family: Jakarta; src: url(font.woff2); font-weight: 200 800; font-display: swap; }
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body { margin: 0; background: #0e0706; color: #fff6ef; font: 500 17px/1.6 Jakarta, system-ui, sans-serif; overflow-x: hidden; }
+img, video { display: block; max-width: 100%; height: auto; }
+a { color: inherit; }
+.in { width: min(1080px, 100% - 44px); margin: auto; }
+h1, h2, h3 { margin: 0; letter-spacing: -.035em; line-height: 1.08; text-wrap: balance; }
+h2 { font-size: clamp(32px, 5vw, 50px); }
+p { margin: 0; color: #d9c3b6; text-wrap: pretty; }
+.hero { position: relative; background: radial-gradient(70% 60% at 72% 42%, #6b2710 0, #2a100a 55%, #0e0706 100%); }
+.hero .in { min-height: min(820px, 100svh); display: grid; grid-template-columns: 1.1fr .9fr; align-items: center; gap: 48px; padding: 56px 0; }
+.brand { display: flex; align-items: center; gap: 12px; font-weight: 700; margin-bottom: 36px; }
+.brand img { width: 44px; border-radius: 23%; }
+.brand small { color: #d9a98d; font-weight: 500; }
+h1 { font-size: clamp(44px, 7.4vw, 82px); font-weight: 800; }
+.hero p.lead { font-size: clamp(18px, 2vw, 21px); margin: 22px 0 32px; max-width: 30em; }
+.get { display: inline-flex; align-items: center; justify-content: center; min-height: 60px; padding: 0 34px; border-radius: 30px; background: linear-gradient(#ee5a22, #c43a0e); color: #fff; font-size: 19px; font-weight: 700; text-decoration: none; box-shadow: 0 16px 40px -10px #ff5a1e88; transition: transform .25s cubic-bezier(.3, 1.6, .5, 1), filter .2s; }
+.inapp { margin-top: 18px; padding: 16px 20px; border-radius: 22px; background: rgba(255, 138, 76, .16); border: 1px solid rgba(255, 138, 76, .4); text-align: left; max-width: 440px; } .inapp[hidden] { display: none; } .inapp b { display: block; } .inapp span { font-size: 15px; opacity: .85; }
+.get:hover { filter: brightness(1.08); transform: translateY(-2px); }
+.get:active { transform: scale(.96); }
+:focus-visible { outline: 3px solid #ffb58a; outline-offset: 4px; }
+.meta { font-size: 15px; margin-top: 16px; }
+.phone { border-radius: 44px; padding: 9px; background: linear-gradient(140deg, #e8a67c, #3a221a 30%, #1a0f0c 70%, #a95c38); box-shadow: 0 50px 90px -30px #000; }
+.phone > * { width: 100%; border-radius: 36px; }
+.hero .phone { width: min(330px, 100%); justify-self: center; rotate: 3deg; }
+.film { display: grid; grid-template-columns: .8fr 1.2fr; gap: 64px; align-items: center; padding: 110px 0; }
+.film video { border-radius: 28px; width: min(360px, 100%); aspect-ratio: 9 / 16; background: #000; justify-self: center; }
+.film p, .row p, .how > p { margin-top: 18px; font-size: 18px; }
+.light { background: #f4ece7; color: #1d1512; border-radius: 48px; }
+.light p { color: #5d4c44; }
+.row { display: grid; grid-template-columns: 1fr 1fr; gap: 72px; align-items: center; padding: 84px 0; }
+.row + .row { padding-top: 20px; }
+.row .phone { width: min(290px, 100%); justify-self: center; }
+.row:nth-child(even) .phone { order: -1; }
+.how { padding: 110px 0; }
+ol { list-style: none; counter-reset: n; margin: 40px 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 36px; }
+ol li { counter-increment: n; border-top: 1px solid #ffffff2b; padding-top: 20px; }
+ol li::before { content: counter(n); color: #ff9a5c; font-weight: 800; font-size: 30px; }
+ol h3 { font-size: 21px; margin: 6px 0 8px; }
+details { border-top: 1px solid #ffffff2b; padding: 20px 0; }
+details:first-of-type { margin-top: 56px; }
+summary { cursor: pointer; font-weight: 700; font-size: 18px; }
+details p { margin-top: 10px; max-width: 46em; }
+.end { text-align: center; padding: 20px 0 90px; }
+.end img.ring { width: 260px; margin: 0 auto -10px; }
+.end .get { margin-top: 28px; }
+#qr { display: none; margin: 36px auto 0; width: 176px; padding: 14px; background: #fff; border-radius: 22px; }
+#qr + p { display: none; margin-top: 12px; }
+#qr svg { display: block; width: 100%; }
+footer { padding: 26px 0 40px; text-align: center; color: #b99c8c; font-size: 15px; }
+@media (min-width: 821px) { #qr.on, #qr.on + p { display: block; } }
+@media (max-width: 820px) {
+  .hero .in, .film, .row { grid-template-columns: 1fr; gap: 44px; }
+  .hero .in { padding: 32px 0 76px; }
+  .brand { margin-bottom: 30px; }
+  .film { padding: 72px 0; } .row { padding: 60px 0; } .row:nth-child(even) .phone { order: 0; }
+  ol { grid-template-columns: 1fr; gap: 24px; } .how { padding: 76px 0; } .light { border-radius: 34px; }
+  .hero .get { width: 100%; }
+}
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } .get { transition: none; } }
+</style>
+</head>
+<body>
+<header class="hero"><div class="in">
+  <div>
+    <div class="brand"><img src="icon.png" alt="" width="44" height="44"><span>MaxChat <small>by MaxTech</small></span></div>
+    <h1>Private chats, plans and calls in one place</h1>
+    <p class="lead">Sign up with Google or email. No phone number needed.</p>
+    <a class="get" href="https://github.com/ghmaxx5/maxchat/releases/latest/download/MaxChat.apk">Download for Android</a>
+    <p class="meta">Free, about 3.2 MB. For Android phones.</p>
+    <div class="inapp" hidden><b id="inapp-t">Open this page in your browser to download</b><span id="inapp-s">This app’s built-in browser often blocks downloads. Tap the ⋮ or ⋯ menu at the top, then “Open in browser”.</span></div>
+  </div>
+  <div class="phone"><img src="chats.webp" alt="The MaxChat chat list" width="560" height="1212"></div>
+</div></header>
+<main>
+  <section class="film in">
+    <video src="trailer.mp4" poster="trailer.jpg" controls playsinline preload="metadata" aria-label="MaxChat trailer"></video>
+    <div><h2>See it in 35 seconds</h2><p>Every screen in this film is the real app.</p></div>
+  </section>
+  <section class="light"><div class="in">
+    <div class="row"><div><h2>Plan together</h2><p>Run a poll in the group, give each other tasks, and keep the plan next to the chat.</p></div><div class="phone"><img loading="lazy" src="poll.webp" alt="A poll in a group chat" width="560" height="1212"></div></div>
+    <div class="row"><div><h2>Write it now, open it later</h2><p>Seal a message in a time capsule and choose when it opens. Nobody can read it before then.</p></div><div class="phone"><img loading="lazy" src="capsule.webp" alt="A time capsule counting down" width="560" height="1212"></div></div>
+    <div class="row"><div><h2>Talk face to face</h2><p>Voice calls, video calls with screen sharing, and group calls you can join halfway.</p></div><div class="phone"><img loading="lazy" src="call.webp" alt="A voice call" width="560" height="1212"></div></div>
+    <div class="row"><div><h2>Private by design</h2><p>Messages, photos and files are encrypted on your phone before they are sent. You can also lock the whole app.</p></div><div class="phone"><img loading="lazy" src="eclipse.webp" alt="The eclipse theme" width="560" height="1212"></div></div>
+  </div></section>
+  <section class="how in" id="install">
+    <h2>Install it in a minute</h2><p>MaxChat isn’t in the Play Store yet, so Android asks you to confirm.</p>
+    <ol><li><h3>Download</h3><p>Tap the button and open MaxChat.apk from your notifications or the Files app.</p></li><li><h3>Allow your browser</h3><p>Android asks once. Choose Settings, switch on “Allow from this source”, then go back.</p></li><li><h3>Install</h3><p>Tap Install, then Open. Switch “Allow from this source” off again afterwards if you like.</p></li></ol>
+    <details><summary>Why does Android show a warning?</summary><p>Android shows it for apps installed from outside the Play Store. Only install MaxChat from this page or from someone you trust.</p></details>
+    <details><summary>How do I update?</summary><p>Download the new version here and install it over the old one. Your account and chats stay.</p></details>
+    <details><summary>Does it work on iPhone?</summary><p>Not yet. MaxChat is only for Android right now.</p></details>
+  </section>
+  <section class="end in"><img class="ring" src="ring.webp" alt="" width="260" height="260" loading="lazy"><h2>Bring your people</h2><a class="get" href="https://github.com/ghmaxx5/maxchat/releases/latest/download/MaxChat.apk">Download for Android</a><div id="qr"></div><p>Or scan this with your phone</p></section>
+</main>
+<footer class="in">MaxChat by MaxTech</footer>
+<script src="qr.js"></script>
+<script>
+// Instagram, Facebook and similar apps open links in a small browser of their own that often can't download an app.
+const ua = navigator.userAgent, android = /Android/i.test(ua), small = /Instagram|FBAN|FBAV|FB_IAB|Snapchat|Line\/|MicroMessenger/i.test(ua), note = document.querySelector('.inapp');
+if (small && android) {
+  note.hidden = false;
+  // Android can hand this page to Chrome, where the download works.
+  document.querySelectorAll('.get').forEach((a) => { a.textContent = 'Open in Chrome to download'; a.href = `intent://${location.host}${location.pathname}#Intent;scheme=https;package=com.android.chrome;end`; });
+} else if (/iPhone|iPad/i.test(ua)) { note.hidden = false; document.getElementById('inapp-t').textContent = 'MaxChat is only on Android for now'; document.getElementById('inapp-s').textContent = 'Share this page with a friend who has an Android phone.'; }
+// The code always points at wherever this page is published.
+if (location.protocol.startsWith('http')) QR.toString(location.origin + location.pathname, { type: 'svg', margin: 0, color: { dark: '#1d0d08' } }).then((s) => { const b = document.getElementById('qr'); b.innerHTML = s; b.classList.add('on'); });
+</script>
+</body>
+</html>
